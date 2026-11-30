@@ -33,25 +33,16 @@ package no.nordicsemi.kotlin.ble.core
 
 /**
  * The Bluetooth device type of the remote device.
+ *
+ * @hideEnumEntryPages
  */
 enum class PeripheralType {
-    /**
-     * The peripheral is a Classic - BR/EDR devices.
-     */
+    /** The peripheral is a Classic - BR/EDR devices. */
     CLASSIC,
-
-    /**
-     * The peripheral is a Low-Energy-only device.
-     */
+    /** The peripheral is a Low-Energy-only device. */
     LE,
-
-    /**
-     * The peripheral supports both Classic and Low-Energy (BR/EDR/LE).
-     */
+    /** The peripheral supports both Classic and Low-Energy (BR/EDR/LE). */
     DUAL,
-
-    /**
-     * The peripheral type is unknown.
-     */
-    UNKNOWN
+    /** The peripheral type is unknown. */
+    UNKNOWN,
 }

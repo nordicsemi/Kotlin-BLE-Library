@@ -61,6 +61,8 @@ interface Manager : Closable, Log.Emitter {
 
     /**
      * The possible states of a Bluetooth manager.
+     *
+     * @hideEnumEntryPages
      */
     enum class State {
         /**

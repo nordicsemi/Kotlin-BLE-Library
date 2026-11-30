@@ -35,6 +35,8 @@ import kotlin.random.Random
 
 /**
  * The approximate mock device proximity.
+ *
+ * @hideEnumEntryPages
  */
 enum class Proximity {
     /** The device will have RSSI values around -40 dBm. */
