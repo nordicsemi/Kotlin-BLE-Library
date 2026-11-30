@@ -152,6 +152,30 @@ class MockPeripheralServer private constructor(
      */
     constructor(scope: CoroutineScope): this(scope, SimulatedGattServer())
 
+    /**
+     * Creates a server with the given services, without suspending.
+     *
+     * The services can be changed later using [setup]. To use the characteristics, get them from
+     * [services].
+     *
+     * ```kotlin
+     * val server = MockPeripheralServer(backgroundScope) {
+     *     Service(LBS_UUID) {
+     *         Characteristic(LED_UUID, CharacteristicProperty.WRITE, Permission.WRITE)
+     *     }
+     * }
+     * val led = server.services.value.single().characteristics.single()
+     * ```
+     *
+     * @param scope The scope of the event loop of the manager, which also runs the handlers.
+     * @param services The definition of the services.
+     * @throws IllegalStateException if the services could not be added without suspending,
+     * which should not happen with a mock server.
+     */
+    constructor(scope: CoroutineScope, services: MockServerScope.() -> Unit): this(scope) {
+        setupBlocking(services)
+    }
+
     /** The client, which is also a [MockClient] sending the requests of the clients. */
     internal val simulatedClient = SimulatedClientImpl(gatt)
 
@@ -368,9 +392,8 @@ class MockPeripheralServer private constructor(
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun runImmediately(block: suspend () -> Unit) {
     val result = CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) { block() }
-    if (result.isCompleted) {
-        result.getCompleted()
-    }
+    check(result.isCompleted) { "The block suspended. Use setup() to define the services." }
+    result.getCompleted()
 }
 
 /**

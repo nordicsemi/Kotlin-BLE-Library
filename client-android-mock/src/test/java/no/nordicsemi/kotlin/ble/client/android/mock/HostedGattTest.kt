@@ -43,6 +43,7 @@ import no.nordicsemi.kotlin.ble.client.mock.BondResult
 import no.nordicsemi.kotlin.ble.client.mock.GenericAccessService
 import no.nordicsemi.kotlin.ble.client.mock.GenericAttributeService
 import no.nordicsemi.kotlin.ble.client.mock.MockPeripheral
+import no.nordicsemi.kotlin.ble.client.mock.MockPeripheralServer
 import no.nordicsemi.kotlin.ble.client.mock.PeripheralSpecEventHandler
 import no.nordicsemi.kotlin.ble.core.CharacteristicProperty
 import no.nordicsemi.kotlin.ble.core.OperationStatus
@@ -409,6 +410,20 @@ class HostedGattTest {
             assertContentEquals(byteArrayOf(0x07), request.value)
             assertEquals(false, request.withResponse)
         }
+    }
+
+    @Test
+    fun `server created with services defines them without suspending`() = runTest {
+        val server = MockPeripheralServer(backgroundScope) {
+            Service(HOSTED_SERVICE_UUID) {
+                Characteristic(HOSTED_CHAR_UUID, readWrite, readWritePermissions)
+            }
+        }
+
+        val service = server.services.value.single()
+
+        assertEquals(HOSTED_SERVICE_UUID, service.uuid)
+        assertEquals(listOf(HOSTED_CHAR_UUID), service.characteristics.map { it.uuid })
     }
 
     @Test
