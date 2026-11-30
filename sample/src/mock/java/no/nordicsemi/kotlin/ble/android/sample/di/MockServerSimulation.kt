@@ -42,8 +42,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import no.nordicsemi.kotlin.ble.android.sample.scanner.profile.LedButtonProfile
+import no.nordicsemi.kotlin.ble.client.RemoteCharacteristic
 import no.nordicsemi.kotlin.ble.client.RemoteServices
 import no.nordicsemi.kotlin.ble.core.WriteType
+import no.nordicsemi.kotlin.ble.server.LocalCharacteristic
 import no.nordicsemi.kotlin.ble.server.android.mock.MockLocalServer
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
@@ -53,11 +55,26 @@ import kotlin.time.Duration.Companion.seconds
  * Simulates a client running the LED Button client (the Connection screen of another phone).
  *
  * Whenever the LED Button Service is available in the manager, the client connects, negotiates
- * a larger MTU and subscribes to the Button characteristic. Then it toggles the LED every
- * few seconds and, in between, the button is pressed and released, which sends notifications
- * to the client. When the service is removed, the client disconnects.
+ * a larger MTU and subscribes to the Button characteristic. When the service is removed, the client
+ * disconnects.
+ *
+ * The simulated client is a good place to see how the server can be tested without a real
+ * device. Each of the optional behaviors below shows one thing a test could do:
+ * * **A client writes to the server:** the LED is toggled by writing the LED characteristic, using
+ *   the same API as the client application does.
+ * * **The server notifies the client:** the button is pressed and released from the server side,
+ *   by updating the Button characteristic of the local server.
+ *
+ * @param blinkLed Whether the client toggles the LED every second.
+ * @param pressButton Whether the server presses the button every few seconds. It is off by default,
+ * so that the button is controlled by the user, on the Server screen. The characteristic is
+ * updated directly, bypassing the server profile, so the Server screen does not show the presses.
  */
-fun MockLocalServer.simulateLedButtonClient(scope: CoroutineScope) {
+fun MockLocalServer.simulateLedButtonClient(
+    scope: CoroutineScope,
+    blinkLed: Boolean = true,
+    pressButton: Boolean = false,
+) {
     val client = simulateClient(address = "AA:BB:CC:DD:EE:01")
     scope.launch {
         services
@@ -69,11 +86,12 @@ fun MockLocalServer.simulateLedButtonClient(scope: CoroutineScope) {
                     return@collectLatest
                 }
                 try {
+                    // 1. Connect to the server, and negotiate a larger MTU.
                     delay(1.seconds)
                     client.connect()
                     val _ = client.simulateMtuChange(247)
 
-                    // Discover the service of the local server, the way a client application does.
+                    // 2. Discover the service of the local server, the way a client application does.
                     val service = client.server
                         .services(listOf(LedButtonProfile.SERVICE_UUID))
                         .filterIsInstance<RemoteServices.Discovered>()
@@ -81,31 +99,18 @@ fun MockLocalServer.simulateLedButtonClient(scope: CoroutineScope) {
                         .services.single()
                     val led = service.characteristics.first { it.uuid == LedButtonProfile.LED_CHARACTERISTIC_UUID }
                     val button = service.characteristics.first { it.uuid == LedButtonProfile.BUTTON_CHARACTERISTIC_UUID }
-                    // Subscribing enables notifications, which are not used by the simulation itself.
+
+                    // 3. Subscribe to the Button characteristic, to receive its notifications.
                     launch { button.subscribe().collect { Timber.d("Simulated client: button %s", it.toList()) } }
 
-                    // The characteristic of the local GATT server, to simulate button presses.
-                    val buttonCharacteristic = services.value
-                        .first { it.uuid == LedButtonProfile.SERVICE_UUID }
-                        .characteristics
-                        .first { it.uuid == LedButtonProfile.BUTTON_CHARACTERISTIC_UUID }
-
                     coroutineScope {
-                        launch {
-                            var on = false
-                            while (true) {
-                                delay(4.seconds)
-                                on = !on
-                                led.write(byteArrayOf(if (on) 1 else 0), WriteType.WITH_RESPONSE)
-                            }
+                        // 4. (Optional) The client writes to the LED characteristic.
+                        if (blinkLed) {
+                            launch { blinkLed(led) }
                         }
-                        launch {
-                            while (true) {
-                                delay(3.seconds)
-                                buttonCharacteristic.update(byteArrayOf(1))
-                                delay(600.milliseconds)
-                                buttonCharacteristic.update(byteArrayOf(0))
-                            }
+                        // 5. (Optional) The server updates the Button characteristic.
+                        if (pressButton) {
+                            launch { pressButton(localButton()) }
                         }
                     }
                 } catch (e: CancellationException) {
@@ -114,5 +119,34 @@ fun MockLocalServer.simulateLedButtonClient(scope: CoroutineScope) {
                     Timber.w(e, "Simulated client failed")
                 }
             }
+    }
+}
+
+/** The Button characteristic of the local server, the one the server updates. */
+private fun MockLocalServer.localButton(): LocalCharacteristic = services.value
+    .first { it.uuid == LedButtonProfile.SERVICE_UUID }
+    .characteristics
+    .first { it.uuid == LedButtonProfile.BUTTON_CHARACTERISTIC_UUID }
+
+/** Toggles the LED of the server every second, as a client would. */
+private suspend fun blinkLed(led: RemoteCharacteristic) {
+    var on = false
+    while (true) {
+        delay(1.seconds)
+        on = !on
+        led.write(byteArrayOf(if (on) 1 else 0), WriteType.WITH_RESPONSE)
+    }
+}
+
+/**
+ * Presses and releases the button of the server. Each update is sent as a notification to
+ * the subscribed clients.
+ */
+private suspend fun pressButton(button: LocalCharacteristic) {
+    while (true) {
+        delay(3.seconds)
+        button.update(byteArrayOf(1))
+        delay(600.milliseconds)
+        button.update(byteArrayOf(0))
     }
 }
