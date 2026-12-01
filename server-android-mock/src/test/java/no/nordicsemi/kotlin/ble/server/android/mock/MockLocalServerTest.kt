@@ -224,7 +224,7 @@ class MockLocalServerTest {
         assertContentEquals(byteArrayOf(7, 8), characteristic.value.value)
         assertEquals(1, writes.size)
         assertSame(client, writes[0].client)
-        assertTrue(writes[0].withResponse)
+        assertTrue(writes[0].responseNeeded)
         assertContentEquals(byteArrayOf(7, 8), writes[0].value)
     }
 
@@ -241,7 +241,7 @@ class MockLocalServerTest {
         testScheduler.runCurrent()
 
         assertContentEquals(byteArrayOf(9), service.characteristic(RW_UUID).value.value)
-        assertFalse(writes.single().withResponse)
+        assertFalse(writes.single().responseNeeded)
     }
 
     @Test

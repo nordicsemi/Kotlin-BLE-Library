@@ -50,15 +50,17 @@ class ReadRequest(val client: Client<*>)
  *
  * @property client The client that sent the request.
  * @property value The written value.
- * @property withResponse `true` if the client expects a response, `false` for a write command
- * (write without response). A response from the handler is ignored for commands.
+ * @property responseNeeded `true` if the client expects a response, `false` for a write command
+ * (write without response). The status of the response is not sent for a command, but
+ * the response of the handler still decides whether the write is accepted: [WriteResponse.Failure]
+ * rejects it, so the value is not stored and the request is not emitted in `writes`.
  */
 class WriteRequest(
     val client: Client<*>,
     val value: ByteArray,
-    val withResponse: Boolean,
+    val responseNeeded: Boolean,
 ) {
-    override fun toString(): String = "WriteRequest(client=$client, value=${value.size} bytes, withResponse=$withResponse)"
+    override fun toString(): String = "WriteRequest(client=$client, value=${value.size} bytes, responseNeeded=$responseNeeded)"
 }
 
 /**

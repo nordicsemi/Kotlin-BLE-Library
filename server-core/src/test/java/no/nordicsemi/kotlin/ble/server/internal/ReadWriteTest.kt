@@ -32,6 +32,7 @@
 package no.nordicsemi.kotlin.ble.server.internal
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -269,7 +270,7 @@ class ReadWriteTest {
         assertEquals(1, writes.size)
         assertContentEquals(bytes(1, 2), writes[0].value)
         assertEquals(fixture.client, writes[0].client)
-        assertTrue(writes[0].withResponse)
+        assertTrue(writes[0].responseNeeded)
     }
 
     @Test
@@ -307,6 +308,21 @@ class ReadWriteTest {
     }
 
     @Test
+    fun `write without response rejected by the handler is not stored nor emitted`() = runTest {
+        val fixture = Fixture(this).apply { val _ = setup() }
+        val writes = mutableListOf<WriteRequest>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { fixture.rw.writes.toList(writes) }
+        fixture.rw.onWrite { WriteResponse.Failure(OperationStatus.ValueNotAllowed) }
+
+        val response = fixture.write(fixture.rw.instanceId, bytes(1), responseNeeded = false)
+
+        // The status is not sent for a command, but the value is rejected.
+        assertNull(response)
+        assertTrue(fixture.rw.value.value.isEmpty())
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test
     fun `write without response requires the write without response property`() = runTest {
         val fixture = Fixture(this).apply { val _ = setup() }
 
@@ -329,10 +345,10 @@ class ReadWriteTest {
     }
 
     @Test
-    fun `handler sees withResponse false for write without response`() = runTest {
+    fun `handler sees responseNeeded false for write without response`() = runTest {
         val fixture = Fixture(this).apply { val _ = setup() }
         var seen: Boolean? = null
-        fixture.rw.onWrite { seen = withResponse; WriteResponse.Success }
+        fixture.rw.onWrite { seen = responseNeeded; WriteResponse.Success }
 
         val _ = fixture.write(fixture.rw.instanceId, bytes(1), responseNeeded = false)
 
