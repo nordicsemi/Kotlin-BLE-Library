@@ -324,7 +324,7 @@ class MockRemoteCharacteristic(
      * Reads the value from the GATT server hosted by the peripheral, or from the event handler.
      */
     private suspend fun readValue(): ReadResponse =
-        peripheralSpec.server!!.read(instanceId)
+        peripheralSpec.server.read(instanceId)
 
     override fun OperationEvent.matches(): Boolean = when (subject) {
         // When handling read or write events, the subject is the characteristic itself.

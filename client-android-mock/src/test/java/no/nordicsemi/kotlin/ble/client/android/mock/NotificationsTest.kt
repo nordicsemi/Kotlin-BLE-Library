@@ -159,7 +159,7 @@ class NotificationsTest {
                 }
             }
         }
-        peripheralSpec.server!!.interceptor = interceptor
+        peripheralSpec.server.interceptor = interceptor
     }
 
     /**
