@@ -37,6 +37,8 @@ data class AdvertisingNotStartedException(
 
     /**
      * An enum that represents the reason why the advertising failed to start.
+     *
+     * @hideEnumEntryPages
      */
     enum class Reason {
         /** Failed to start advertising due to an unknown error. */

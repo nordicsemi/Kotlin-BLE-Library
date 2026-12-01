@@ -79,7 +79,11 @@ sealed class EncryptionState {
         val keySize: Int? = null,
     ) : EncryptionState()
 
-    /** The encryption algorithm. */
+    /**
+     * The encryption algorithm.
+     *
+     * @hideEnumEntryPages
+     */
     enum class Algorithm {
         /** The E0 stream cipher, used by Bluetooth BR/EDR. */
         E0,

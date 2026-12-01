@@ -33,6 +33,8 @@ package no.nordicsemi.kotlin.ble.core
 
 /**
  * Advertising Data types (AD types).
+ *
+ * @hideEnumEntryPages
  */
 enum class AdvertisingDataType(val type: Int) {
 

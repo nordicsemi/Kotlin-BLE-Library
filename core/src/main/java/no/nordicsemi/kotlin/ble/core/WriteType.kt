@@ -35,21 +35,15 @@ package no.nordicsemi.kotlin.ble.core
 
 /**
  * Defines available Bluetooth LE write types.
+ *
+ * @hideEnumEntryPages
  */
 enum class WriteType {
-    /**
-     * Write characteristic, requesting acknowledgement by the remote device.
-     */
+    /** Write characteristic, requesting acknowledgement by the remote device. */
     WITH_RESPONSE,
-
-    /**
-     * Write characteristic without requiring a response by the remote device.
-     */
+    /** Write characteristic without requiring a response by the remote device. */
     WITHOUT_RESPONSE,
-
-    /**
-     * Write characteristic including authentication signature.
-     */
+    /** Write characteristic including authentication signature. */
     SIGNED;
 
     /**

@@ -83,6 +83,8 @@ class ProximityChanged<P: Peripheral<*, *>>(
      *
      * This is estimated based on the received signal strength indicator (RSSI) and is only
      * approximate.
+     *
+     * @hideEnumEntryPages
      */
     enum class Proximity {
         /** The proximity of the beacon could not be determined. */

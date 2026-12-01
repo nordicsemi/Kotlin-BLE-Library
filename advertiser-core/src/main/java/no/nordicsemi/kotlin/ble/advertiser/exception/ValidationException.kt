@@ -37,6 +37,8 @@ data class ValidationException(
 
     /**
      * An enum that represents the reason why the advertising data is invalid.
+     *
+     * @hideEnumEntryPages
      */
     enum class Reason {
         /** Failed to start advertising as the advertise data to be broadcast is larger than 31 bytes. */
