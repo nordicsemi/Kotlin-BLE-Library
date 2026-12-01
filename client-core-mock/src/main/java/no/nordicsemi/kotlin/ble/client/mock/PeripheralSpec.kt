@@ -131,7 +131,7 @@ import kotlin.uuid.Uuid
  * @param advertisingSets List of advertisement configurations.
  * @param eventHandler The event handler that will be called for every event emulating
  * a real peripheral.
- * @param server The GATT server hosted by the peripheral, which answers the requests of
+ * @param hostedServer The GATT server hosted by the peripheral, which answers the requests of
  * the clients, or `null` if the peripheral is not connectable.
  * @param clientRole The block that uses the GATT server of the phone while the peripheral is
  * connected, or `null`, see [Builder.client].
@@ -157,7 +157,7 @@ class PeripheralSpec<ID: Any> private constructor(
     peripheralHasBond: Boolean,
     internal val advertisingSets: List<MockAdvertisingSet>?,
     internal val eventHandler: PeripheralSpecEventHandler?,
-    val server: MockPeripheralServer?,
+    internal val hostedServer: MockPeripheralServer?,
     internal val clientRole: (suspend CoroutineScope.(server: Peripheral<String, *>) -> Unit)?,
     private val cachedServices: List<ServiceDefinition>?,
     isServiceCacheValid: Boolean,
@@ -166,7 +166,17 @@ class PeripheralSpec<ID: Any> private constructor(
      * The services available after service discovery: the services of the hosted [server], if any.
      */
     private val actualServices: List<ServiceDefinition>?
-        get() = server?.definitions
+        get() = hostedServer?.definitions
+
+    /**
+     * The GATT server hosted by the peripheral, which answers the requests of the clients using
+     * the values and handlers of its characteristics and descriptors.
+     *
+     * A peripheral that is not connectable has no clients, so its server is empty and unused.
+     */
+    val server: MockPeripheralServer by lazy {
+        hostedServer ?: MockPeripheralServer(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+    }
 
     /** A flow of GATT events emitted by the peripheral. */
     val events: SharedFlow<GattEvent>
@@ -409,7 +419,7 @@ class PeripheralSpec<ID: Any> private constructor(
                 updateEncryptionState()
             }
             // The hosted server's central is connected as long as the peripheral is.
-            server?.onConnectionChanged(connected = field > 0, mtu = mtu)
+            hostedServer?.onConnectionChanged(connected = field > 0, mtu = mtu)
         }
 
     /** Current connection parameters. */
@@ -422,7 +432,7 @@ class PeripheralSpec<ID: Any> private constructor(
             field = value
             // The maximum length of updates sent by the hosted server follows the MTU.
             if (value != null) {
-                server?.onMtuChanged(value)
+                hostedServer?.onMtuChanged(value)
             }
         }
 
@@ -444,7 +454,7 @@ class PeripheralSpec<ID: Any> private constructor(
             setDefaultConnectionState(activePhy)
             updateEncryptionState()
         }
-        server?.let {
+        hostedServer?.let {
             it.bind(this)
             it.onConnectionChanged(connected = isConnected, mtu = mtu)
         }
@@ -1119,7 +1129,7 @@ class PeripheralSpec<ID: Any> private constructor(
      */
     override fun simulateServiceChange(newServices: MockServerScope.() -> Unit) {
         // Replace the services with new ones. With a hosted server, they are replaced there.
-        val isServiceChangedEnabled = checkNotNull(server) { "The peripheral is not connectable." }.replaceServices(newServices)
+        val isServiceChangedEnabled = checkNotNull(hostedServer) { "The peripheral is not connectable." }.replaceServices(newServices)
         isServiceCacheValid = false
 
         val connectionInterval = connectionParameters?.connectionIntervalMillis?.milliseconds ?: return
@@ -1844,7 +1854,7 @@ class PeripheralSpec<ID: Any> private constructor(
             delay(connectionParameters.connectionIntervalMillis.milliseconds)
 
             val eventHandler = checkNotNull(eventHandler)
-            val result = checkNotNull(server).executeWrite(execute)
+            val result = checkNotNull(hostedServer).executeWrite(execute)
             when (val response = result) {
                 is WriteResponse.Success -> {
                     events.emit(ReliableWriteCompleted(OperationStatus.Success))
@@ -2443,7 +2453,7 @@ class PeripheralSpec<ID: Any> private constructor(
             peripheralHasBond = peripheralHasBond,
             advertisingSets = advertisingSets,
             eventHandler = eventHandler,
-            server = server ?: serverBlock?.let { block ->
+            hostedServer = server ?: serverBlock?.let { block ->
                 // The services defined with the DSL are hosted by an internal server.
                 MockPeripheralServer(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
                     .also { it.setupBlocking(block) }

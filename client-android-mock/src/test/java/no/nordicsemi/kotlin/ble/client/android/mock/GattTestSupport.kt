@@ -199,7 +199,7 @@ internal class GattFixture(
     lateinit var peripheral: Peripheral
 
     init {
-        handler.attach(checkNotNull(spec.server))
+        handler.attach(spec.server)
     }
 
     /** Connects to the peripheral (or reconnects, using a fresh [Peripheral] instance). */

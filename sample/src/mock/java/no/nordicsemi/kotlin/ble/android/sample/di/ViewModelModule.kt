@@ -109,7 +109,7 @@ object ViewModelModule {
      * hosted by the peripheral.
      */
     private fun bindBlinky() {
-        val lbs = blinky.server!!.services.value.first { it.uuid == LBS_UUID }
+        val lbs = blinky.server.services.value.first { it.uuid == LBS_UUID }
         val button = lbs.characteristics.first { it.uuid == BUTTON_UUID }
         val led = lbs.characteristics.first { it.uuid == LED_UUID }
         button.setValue(false.toBytes())

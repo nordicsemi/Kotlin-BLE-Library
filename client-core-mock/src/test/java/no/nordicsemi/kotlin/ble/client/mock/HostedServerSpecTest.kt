@@ -110,10 +110,22 @@ class HostedServerSpecTest {
     @Test
     fun `spec with services defined by the builder hosts an internal server`() {
         val spec = PeripheralSpec.simulatePeripheral("id") {
-            connectable(name = "Device", eventHandler = object : PeripheralSpecEventHandler {}, services = { })
+            connectable(name = "Device", eventHandler = object : PeripheralSpecEventHandler {}) {
+                Service(Uuid.parse("00001234-0000-1000-8000-00805f9b34fb"))
+            }
         }
 
-        assertNotNull(spec.server)
+        assertEquals(1, spec.server.services.value.size)
+    }
+
+    @Test
+    fun `spec that is not connectable has an empty server`() {
+        val spec = PeripheralSpec.simulatePeripheral("id") {
+            advertising { CompleteLocalName("Beacon") }
+        }
+
+        assertTrue(spec.server.services.value.isEmpty())
+        assertSame(spec.server, spec.server)
     }
 
     @Test
