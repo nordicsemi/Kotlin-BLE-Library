@@ -520,7 +520,7 @@ open class LocalServerImpl<ID: Any>(
             return writeCccd(client, attribute, value)
         }
         val response = try {
-            attribute.state.write(WriteRequest(client, value, withResponse))
+            attribute.state.write(WriteRequest(client, value, responseNeeded = withResponse))
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             logger?.error(Layer.GATT) { "Write handler of $attribute failed: $e" }

@@ -316,7 +316,7 @@ class HostedGattTest {
 
             assertContentEquals(byteArrayOf(0x01, 0x02), fixture.local().value.value)
             assertContentEquals(byteArrayOf(0x01, 0x02), writes.single().value)
-            assertTrue(writes.single().withResponse)
+            assertTrue(writes.single().responseNeeded)
             assertSame(fixture.server.client, writes.single().client)
         }
     }
@@ -408,7 +408,7 @@ class HostedGattTest {
 
             val request = requests.single()
             assertContentEquals(byteArrayOf(0x07), request.value)
-            assertEquals(false, request.withResponse)
+            assertEquals(false, request.responseNeeded)
         }
     }
 

@@ -90,7 +90,7 @@ class PreparedWriteTest {
 
         assertEquals(1, requests.size)
         assertContentEquals(bytes(1, 2, 3), requests[0].value)
-        assertTrue(requests[0].withResponse)
+        assertTrue(requests[0].responseNeeded)
         assertSame(fixture.client, requests[0].client)
     }
 

@@ -117,7 +117,7 @@ object ViewModelModule {
         led.onWrite {
             val on = value.isOn()
             Timber.i("[Blinky] LED ${if (on) "ON" else "OFF"}")
-            if (withResponse) {
+            if (responseNeeded) {
                 // After 5 writes with response, simulate a service change.
                 // Note, that the counter isn't reset, so the change happens only once.
                 if (blinkCount++ == 5) changeServices()
