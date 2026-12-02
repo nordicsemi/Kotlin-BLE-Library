@@ -1459,12 +1459,12 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
      * connection; it is not rethrown, so it cannot cancel [scope] or any other profile registered
      * on it.
      *
-     * See [Profile] for how to implement one: [Profile.Simple], [Profile.MultiService] and
-     * [Profile.WithLocalServices] have examples.
+     * See [Profile] for how to implement one: [Profile], [Profile.Simple] and
+     * [Profile.MultiService] have examples.
      *
      * ## Local services
      *
-     * A [Profile.WithLocalServices] also uses the local services of this device. It is started
+     * A [Profile] that has [local services][Profile.localServiceUuids] also uses them. It is started
      * when the required remote services were discovered and all of its
      * [local services][Profile.localServiceUuids] are available in the local server of
      * the central manager, see [CentralManager.server]. If the local services are not available

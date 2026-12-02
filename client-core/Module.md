@@ -64,7 +64,7 @@ the services of the profile were discovered. Extend one of the types:
 
 * `Profile.Simple` for a single service,
 * `Profile.MultiService` for more services, some of which may be optional,
-* `Profile.WithLocalServices` for a profile that also uses the services of this device.
+* `Profile` directly for anything else, e.g. a profile that also uses the services of this device.
 
 Each of them has an example in its documentation.
 ```kotlin
@@ -111,7 +111,7 @@ centralManager.server
     .launchIn(scope)
 ```
 A profile that needs both the services of the peripheral and the local ones extends
-`Profile.WithLocalServices`, which has a full example, the Proximity Profile. The profile does not
+`Profile` directly, which has a full example, the Proximity Profile. The profile does not
 add the local services, the application does using `setup`. If they are replaced, the profile is
 started again with the new ones. The profiles that use the server only, without any peripheral,
 extend `LocalProfile` and are registered using `server.profile`.
@@ -120,7 +120,7 @@ extend `LocalProfile` and are registered using `server.profile`.
 
 Common types and interfaces for Bluetooth Low Energy clients: the [CentralManager], the
 [Peripheral] with its remote services, characteristics and descriptors, and the [Profile] with its
-subtypes [Profile.Simple], [Profile.MultiService] and [Profile.WithLocalServices].
+shortcuts [Profile.Simple] and [Profile.MultiService].
 
 # Package no.nordicsemi.kotlin.ble.client.exception
 

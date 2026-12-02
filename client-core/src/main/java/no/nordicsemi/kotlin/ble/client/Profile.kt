@@ -50,19 +50,93 @@ import no.nordicsemi.kotlin.ble.core.Profile as CoreProfile
  *
  * ## Types of profiles
  *
- * Extend one of the classes below. Each of them has a full example.
+ * Extend one of the classes below for the common cases, each of them has a full example:
  * * [Simple] - a profile based on a single GATT service of the peripheral,
  * * [MultiService] - a profile based on multiple GATT services of the peripheral, some of which
- *   may be optional,
- * * [WithLocalServices] - a profile that also uses the local GATT services of this device, which
- *   are defined in the server of the central manager.
+ *   may be optional.
+ *
+ * Any other profile, e.g. one that also uses the local GATT services of this device, extends
+ * this class directly and implements `prepare(peripheral, remoteServices, localServices)`.
+ * [Simple] and [MultiService] are only shortcuts for it.
+ *
+ * ## Profiles with local services
+ *
+ * This is intended for profiles that use services of the remote peripheral and the services
+ * of this device, i.e. the Proximity Profile. Both devices have the Link Loss Service, where
+ * the alert that is signalled when the link is lost is set, and may have the Immediate Alert
+ * Service, which is written to make the other device alert, and the TX Power Service.
+ *
+ * The local services are not added by the profile. The application defines them when setting
+ * up the local server of the central manager, see [CentralManager.server]. The profile is
+ * started when the required remote services were discovered and all the local services are
+ * available. See [Peripheral.profile].
+ *
+ * Implement `prepare(peripheral, remoteServices, localServices)`, which validates the services,
+ * and [initialize].
+ *
+ * ```kotlin
+ * enum class AlertLevel(val value: Byte) {
+ *     NONE(0), MILD(1), HIGH(2);
+ *
+ *     companion object {
+ *         fun of(value: Byte) = entries.firstOrNull { it.value == value } ?: NONE
+ *     }
+ * }
+ *
+ * class ProximityProfile : Profile(
+ *     // Both devices have the Link Loss Service, and may have the Immediate Alert and TX Power
+ *     // services. This sample does not use the TX Power Service.
+ *     requiredServiceUuids = listOf(LINK_LOSS_UUID),
+ *     optionalServiceUuids = listOf(IMMEDIATE_ALERT_UUID, TX_POWER_UUID),
+ *     localServiceUuids = listOf(LINK_LOSS_UUID, IMMEDIATE_ALERT_UUID),
+ *     name = "Proximity",
+ * ) {
+ *     private lateinit var linkLossCharacteristic: RemoteCharacteristic
+ *     private var remoteAlertCharacteristic: RemoteCharacteristic? = null
+ *     private lateinit var localAlertCharacteristic: LocalCharacteristic
+ *
+ *     /** The alert level requested by the other device, which this device should signal. */
+ *     val localAlertState: StateFlow<AlertLevel>
+ *         field = MutableStateFlow(AlertLevel.NONE)
+ *
+ *     override fun prepare(
+ *         peripheral: Peripheral<*, *>,
+ *         remoteServices: List<RemoteService>,
+ *         localServices: List<LocalService>,
+ *     ) {
+ *         linkLossCharacteristic = remoteServices.first { it.uuid == LINK_LOSS_UUID }
+ *             .characteristics.first { it.uuid == ALERT_LEVEL_UUID }
+ *         remoteAlertCharacteristic = remoteServices.firstOrNull { it.uuid == IMMEDIATE_ALERT_UUID }
+ *             ?.characteristics?.first { it.uuid == ALERT_LEVEL_UUID }
+ *         localAlertCharacteristic = localServices.first { it.uuid == IMMEDIATE_ALERT_UUID }
+ *             .characteristics.first { it.uuid == ALERT_LEVEL_UUID }
+ *     }
+ *
+ *     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
+ *         // The local characteristic is the view of this peripheral, so only its writes are emitted.
+ *         localAlertCharacteristic.writes
+ *             .onEach { localAlertState.value = AlertLevel.of(it.value.first()) }
+ *             .launchIn(this)
+ *         // The other device will alert when the link is lost.
+ *         linkLossCharacteristic.write(byteArrayOf(AlertLevel.HIGH.value), WriteType.WITH_RESPONSE)
+ *     }
+ *
+ *     /** Asks the other device to alert. */
+ *     suspend fun alert(level: AlertLevel) {
+ *         val characteristic = checkNotNull(remoteAlertCharacteristic) { "No Immediate Alert Service" }
+ *         characteristic.write(byteArrayOf(level.value), WriteType.WITHOUT_RESPONSE)
+ *     }
+ * }
+ * ```
+ *
  *
  * @property requiredServiceUuids A list of UUIDs of required profile GATT services.
  * @property optionalServiceUuids A list of UUIDs of optional profile GATT services.
  * @property name The name of the profile. This is for convenience, used only in logging.
+ * @param localServiceUuids A list of UUIDs of the local GATT services the profile needs.
  * @see Peripheral.profile
  */
-sealed class Profile(
+abstract class Profile(
     requiredServiceUuids: List<Uuid>,
     optionalServiceUuids: List<Uuid> = emptyList(),
     localServiceUuids: List<Uuid> = emptyList(),
@@ -344,94 +418,6 @@ sealed class Profile(
          */
         protected abstract fun prepare(peripheral: Peripheral<*, *>, services: List<RemoteService>)
     }
-
-    /**
-     * A class representing a multiservice GATT profile that also uses local GATT services.
-     *
-     * This is intended for profiles that use services of the remote peripheral and the services
-     * of this device, i.e. the Proximity Profile. Both devices have the Link Loss Service, where
-     * the alert that is signalled when the link is lost is set, and may have the Immediate Alert
-     * Service, which is written to make the other device alert, and the TX Power Service.
-     *
-     * The local services are not added by the profile. The application defines them when setting
-     * up the local server of the central manager, see [CentralManager.server]. The profile is
-     * started when the required remote services were discovered and all the local services are
-     * available. See [Peripheral.profile].
-     *
-     * Implement `prepare(peripheral, remoteServices, localServices)`, which validates the services,
-     * and [initialize].
-     *
-     * ```kotlin
-     * enum class AlertLevel(val value: Byte) {
-     *     NONE(0), MILD(1), HIGH(2);
-     *
-     *     companion object {
-     *         fun of(value: Byte) = entries.firstOrNull { it.value == value } ?: NONE
-     *     }
-     * }
-     *
-     * class ProximityProfile : Profile.WithLocalServices(
-     *     // Both devices have the Link Loss Service, and may have the Immediate Alert and TX Power
-     *     // services. This sample does not use the TX Power Service.
-     *     requiredServiceUuids = listOf(LINK_LOSS_UUID),
-     *     optionalServiceUuids = listOf(IMMEDIATE_ALERT_UUID, TX_POWER_UUID),
-     *     localServiceUuids = listOf(LINK_LOSS_UUID, IMMEDIATE_ALERT_UUID),
-     *     name = "Proximity",
-     * ) {
-     *     private lateinit var linkLossCharacteristic: RemoteCharacteristic
-     *     private var remoteAlertCharacteristic: RemoteCharacteristic? = null
-     *     private lateinit var localAlertCharacteristic: LocalCharacteristic
-     *
-     *     /** The alert level requested by the other device, which this device should signal. */
-     *     val localAlertState: StateFlow<AlertLevel>
-     *         field = MutableStateFlow(AlertLevel.NONE)
-     *
-     *     override fun prepare(
-     *         peripheral: Peripheral<*, *>,
-     *         remoteServices: List<RemoteService>,
-     *         localServices: List<LocalService>,
-     *     ) {
-     *         linkLossCharacteristic = remoteServices.first { it.uuid == LINK_LOSS_UUID }
-     *             .characteristics.first { it.uuid == ALERT_LEVEL_UUID }
-     *         remoteAlertCharacteristic = remoteServices.firstOrNull { it.uuid == IMMEDIATE_ALERT_UUID }
-     *             ?.characteristics?.first { it.uuid == ALERT_LEVEL_UUID }
-     *         localAlertCharacteristic = localServices.first { it.uuid == IMMEDIATE_ALERT_UUID }
-     *             .characteristics.first { it.uuid == ALERT_LEVEL_UUID }
-     *     }
-     *
-     *     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
-     *         // The local characteristic is the view of this peripheral, so only its writes are emitted.
-     *         localAlertCharacteristic.writes
-     *             .onEach { localAlertState.value = AlertLevel.of(it.value.first()) }
-     *             .launchIn(this)
-     *         // The other device will alert when the link is lost.
-     *         linkLossCharacteristic.write(byteArrayOf(AlertLevel.HIGH.value), WriteType.WITH_RESPONSE)
-     *     }
-     *
-     *     /** Asks the other device to alert. */
-     *     suspend fun alert(level: AlertLevel) {
-     *         val characteristic = checkNotNull(remoteAlertCharacteristic) { "No Immediate Alert Service" }
-     *         characteristic.write(byteArrayOf(level.value), WriteType.WITHOUT_RESPONSE)
-     *     }
-     * }
-     * ```
-     *
-     * @param requiredServiceUuids A list of UUIDs of required remote GATT services.
-     * @param localServiceUuids A list of UUIDs of the local GATT services the profile needs.
-     * @param optionalServiceUuids A list of UUIDs of optional remote GATT services.
-     * @param name The name of the profile. This is for convenience, used only in logging.
-     */
-    abstract class WithLocalServices(
-        requiredServiceUuids: List<Uuid>,
-        localServiceUuids: List<Uuid>,
-        optionalServiceUuids: List<Uuid> = emptyList(),
-        name: String? = null,
-    ): Profile(
-        requiredServiceUuids = requiredServiceUuids,
-        optionalServiceUuids = optionalServiceUuids,
-        localServiceUuids = localServiceUuids,
-        name = name,
-    )
 
     /**
      * A class representing a simple GATT profile, based on a single GATT service.
