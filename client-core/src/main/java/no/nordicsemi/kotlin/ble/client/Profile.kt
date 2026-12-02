@@ -148,6 +148,24 @@ abstract class Profile(
     name = name,
 ) {
     /**
+     * Validates the services and prepares them to be used in [initialize].
+     *
+     * Throw [IllegalArgumentException] or [NoSuchElementException] if the services cannot be
+     * used, for example when a required characteristic is missing. The profile is then treated as
+     * not supported, see [unsupported]. [Simple] and [MultiService] provide shortcuts for it.
+     *
+     * @param peripheral The peripheral the profile is being resolved on.
+     * @param remoteServices The services of the peripheral, found by the required and optional
+     * UUIDs.
+     * @param localServices The local services of this device, found by [localServiceUuids].
+     */
+    abstract override fun prepare(
+        peripheral: Peripheral<*, *>,
+        remoteServices: List<RemoteService>,
+        localServices: List<LocalService>,
+    )
+
+    /**
      * This method should initialize the profile.
      *
      * This method is called after [prepare] if that method completed successfully.
