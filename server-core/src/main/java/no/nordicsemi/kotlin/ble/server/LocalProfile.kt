@@ -50,7 +50,7 @@ import kotlin.uuid.Uuid
  * * [Simple] - a profile based on a single local service,
  * * [MultiService] - a profile based on multiple local services, all of which are required.
  *
- * A profile that also uses the services of a remote device extends the `Profile.WithLocalServices`
+ * A profile that also uses the services of a remote device extends the `Profile`
  * of the client instead.
  *
  * @param localServiceUuids The UUIDs of the local services the profile needs.

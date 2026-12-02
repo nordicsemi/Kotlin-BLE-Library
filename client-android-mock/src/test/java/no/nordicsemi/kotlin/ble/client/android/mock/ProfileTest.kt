@@ -58,7 +58,7 @@ private val LOCAL_SERVICE_UUID = Uuid.parse("00001802-0000-1000-8000-00805f9b34f
 private val LOCAL_CHARACTERISTIC_UUID = Uuid.parse("00002a06-0000-1000-8000-00805f9b34fb")
 
 /** A profile with a remote service and a local one. */
-private class RemoteAndLocalProfile : Profile.WithLocalServices(
+private class RemoteAndLocalProfile : Profile(
     requiredServiceUuids = listOf(GATT_SERVICE_UUID),
     localServiceUuids = listOf(LOCAL_SERVICE_UUID),
     name = "Test",
