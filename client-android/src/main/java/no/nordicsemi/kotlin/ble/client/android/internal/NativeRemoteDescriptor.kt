@@ -43,6 +43,7 @@ import no.nordicsemi.kotlin.ble.client.GattEvent
 import no.nordicsemi.kotlin.ble.client.RemoteCharacteristic
 import no.nordicsemi.kotlin.ble.client.exception.InvalidAttributeException
 import no.nordicsemi.kotlin.ble.client.exception.OperationFailedException
+import no.nordicsemi.kotlin.ble.client.exception.PeripheralNotConnectedException
 import no.nordicsemi.kotlin.ble.client.internal.BaseRemoteDescriptor
 import no.nordicsemi.kotlin.ble.client.internal.OperationEvent
 import no.nordicsemi.kotlin.ble.core.OperationStatus
@@ -93,6 +94,12 @@ internal class NativeRemoteDescriptor(
             @SuppressLint("SwitchIntDef")
             when (result) {
                 BluetoothStatusCodes.SUCCESS -> { /* no-op */ }
+
+                4, /* BluetoothStatusCodes.ERROR_DEVICE_NOT_CONNECTED */ ->
+                    throw PeripheralNotConnectedException()
+
+                BluetoothStatusCodes.ERROR_GATT_WRITE_NOT_ALLOWED ->
+                    throw OperationFailedException(OperationStatus.WriteNotPermitted)
 
                 BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY ->
                     throw OperationFailedException(OperationStatus.Busy)
