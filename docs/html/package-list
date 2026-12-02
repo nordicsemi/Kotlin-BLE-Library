@@ -39,3 +39,14 @@ module:environment-android-compose
 no.nordicsemi.kotlin.ble.environment.android.compose
 module:environment-android-mock
 no.nordicsemi.kotlin.ble.environment.android.mock
+module:server-android
+no.nordicsemi.kotlin.ble.server.android
+module:server-android-mock
+no.nordicsemi.kotlin.ble.server.android.mock
+module:server-core
+no.nordicsemi.kotlin.ble.server
+no.nordicsemi.kotlin.ble.server.exception
+module:server-core-android
+no.nordicsemi.kotlin.ble.server.android
+module:server-core-mock
+no.nordicsemi.kotlin.ble.server.mock
