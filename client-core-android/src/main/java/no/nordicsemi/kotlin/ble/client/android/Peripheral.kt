@@ -1015,7 +1015,7 @@ open class Peripheral(
                     .timeout(timeout)
                     .catch { t ->
                         if (t is TimeoutCancellationException) {
-                            logger?.warn(Layer.PHY) { "MTU request timed out" }
+                            logger?.warn(Layer.GATT) { "MTU request timed out" }
                         }
                         throw t
                     }
@@ -1069,7 +1069,7 @@ open class Peripheral(
                     .timeout(timeout)
                     .catch { t ->
                         if (t is TimeoutCancellationException) {
-                            logger?.warn(Layer.PHY) { "Connection parameters request timed out" }
+                            logger?.warn(Layer.LINK) { "Connection parameters request timed out" }
                         }
                         throw t
                     }
