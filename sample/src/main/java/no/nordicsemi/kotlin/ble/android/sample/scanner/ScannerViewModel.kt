@@ -461,9 +461,11 @@ class ScannerViewModel @Inject constructor(
     }
 
     private fun observeServices(peripheral: Peripheral, scope: CoroutineScope) {
-        // Services will change multiple times. Initially, the services() will emit null (event 1).
-        // When services are discovered, it will emit the list of services (event 2).
-        // If the services change later, it will emit null again (event 3) and the new list (event 4).
+        // Services will change multiple times. Initially, the services() will emit Unknown (event 1),
+        // followed by Discovering (event 2).
+        // When services are discovered, it will emit Discovered with the list of services (event 3).
+        // If the services change later, it will emit Unknown again (event 4), followed by
+        // Discovering and Discovered with the new list.
         // The event index is printed to be able to track which services does this apply to.
         var event = 0
 
