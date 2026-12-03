@@ -795,17 +795,23 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
      * service will get invalidated, either due to a disconnection or Service Change indication
      * sent from the remote peripheral, the state will transition to [Unknown][RemoteServices.Unknown].
      *
+     * A disconnection during [Discovering][RemoteServices.Discovering] also returns the state to
+     * [Unknown][RemoteServices.Unknown]. While the peripheral is not connected, the state stays
+     * [Unknown][RemoteServices.Unknown]: the discovery starts (again) only when the peripheral
+     * connects.
+     *
      * Service change will automatically request service discovery, which, when complete, will emit
      * [Discovered][RemoteServices.Discovered] state with new set of services.
      *
      * ```
-     *                           (Initial state)
-     *                                  │
-     *        ┌───────────────>      Unknown     <────────────────┐
-     *        │                         │                         │
-     * (disconnection)     (service discovery started)    (disconnection)
-     *        │                         ↓                         │
-     *     Failed <── (failure) ─── Discovering ─── (done) ──> Discovered
+     *                            (Initial state)
+     *                                   │
+     *         ┌───────────────>      Unknown     <────────────────┐
+     *         │                      │    ↑                      │
+     *  (disconnection)               │    │               (disconnection)
+     *         │  (discovery started) │    │ (disconnection)      │
+     *         │                      ↓    │                      │
+     *      Failed <── (failure) ─── Discovering ─── (done) ──> Discovered
      *
      * ```
      *

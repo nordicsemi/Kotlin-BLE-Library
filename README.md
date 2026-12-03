@@ -231,29 +231,39 @@ scope.launch {
 
 ### Service discovery
 
-GATT Services are available as `StateFlow<RemoteService>`. When the flow is collected, the library 
-will discover services and emit the list of services. The list is updated when the *Service Changed*
-indication is received or when the device gets disconnected. The flow's initial value is `null`.
+GATT Services are available as `StateFlow<RemoteServices>`. When `services()` is called, the library
+will discover services as soon as the peripheral is connected. The flow's state is one of:
 
-It is possible to subscribe to `services()` even before the device is connected. The flow will
-be emitted when the services are available. The previous services should not be used when a new
-value is emitted, including the `null` value. Any GATT operation on such attribute will throw an
-`InvalidAttributeException` exception.
+- `Unknown` - the initial state, also after the device disconnected or the services were invalidated,
+- `Discovering` - the service discovery is in progress,
+- `Discovered` - the discovery is complete; `services` contains the list of services (it may be empty),
+- `Failed` - the service discovery failed; `reason` gives the reason (unlikely).
+
+The state returns to `Unknown` when the device gets disconnected (also during discovery) or when the
+*Service Changed* indication is received, and the discovery restarts when the device is connected
+again. The previous services should not be used when the state changes. Any GATT operation on such
+attribute will throw an `InvalidAttributeException` exception.
+
+It is possible to subscribe to `services()` even before the device is connected. The state stays
+`Unknown` until the device connects.
 
 ```kotlin
 peripheral.services()
     .onEach { services ->
         Timber.i("Services changed: $services")
 
-        services.forEach { remoteService ->
-            // Do something with the service. See GATT operations below.
+        when (services) {
+            is RemoteServices.Discovered -> services.services.forEach { remoteService ->
+                // Do something with the service. See GATT operations below.
+            }
+            is RemoteServices.Failed -> Timber.w("Service discovery failed: ${services.reason}")
+            is RemoteServices.Discovering -> {
+                // Service discovery is in progress.
+            }
+            is RemoteServices.Unknown -> {
+                // Not connected, or the services were invalidated. Discovery restarts on connection.
+            }
         }
-    }
-    .onEmpty {
-        Timber.w("No services found")
-    }
-    .onCompletion {
-        Timber.d("Service collection completed")
     }
     .launchIn(scope)
 ```
