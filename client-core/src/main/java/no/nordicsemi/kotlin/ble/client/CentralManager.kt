@@ -42,6 +42,7 @@ import no.nordicsemi.kotlin.ble.core.exception.BluetoothUnavailableException
 import no.nordicsemi.kotlin.ble.core.exception.ManagerClosedException
 import no.nordicsemi.kotlin.ble.server.LocalServer
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 /**
  * A central manager is responsible for scanning, monitoring and connecting to Bluetooth LE devices.
@@ -204,7 +205,25 @@ interface CentralManager<
     /**
      * A base interface for scan filter scope.
      *
-     * Different platforms may allow to filter devices based on different criteria.
+     * It contains the criteria supported on all platforms: the device name and the service UUID.
+     * Platforms may allow to filter devices based on more criteria, or use them natively,
+     * or apply them at runtime if the system does not support them.
      */
-    interface ScanFilterScope
+    interface ScanFilterScope {
+        /**
+         * Filters devices by name.
+         *
+         * @param name The name to match exactly.
+         */
+        @Suppress("FunctionName")
+        fun Name(name: String)
+
+        /**
+         * Filters devices by service UUID.
+         *
+         * @param uuid the service UUID to match.
+         */
+        @Suppress("FunctionName")
+        fun ServiceUuid(uuid: Uuid)
+    }
 }

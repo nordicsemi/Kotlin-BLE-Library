@@ -40,6 +40,10 @@ import kotlin.uuid.Uuid
  */
 sealed interface ScanFilterScope: CentralManager.ScanFilterScope {
 
+    override fun Name(name: String)
+
+    override fun ServiceUuid(uuid: Uuid) = ServiceUuid(uuid, null)
+
     /**
      * Adds a filter that requires at least one of the criteria to be satisfied.
      */
@@ -50,14 +54,6 @@ sealed interface ScanFilterScope: CentralManager.ScanFilterScope {
      */
     @Suppress("FunctionName")
     fun All(filter: ConjunctionFilterScope.() -> Unit)
-
-    /**
-     * Filters devices by name.
-     *
-     * @param name The name to match exactly.
-     */
-    @Suppress("FunctionName")
-    fun Name(name: String)
 
     /**
      * Filters devices by name using a regular expression.
@@ -82,7 +78,7 @@ sealed interface ScanFilterScope: CentralManager.ScanFilterScope {
      * @param mask optional mask to apply to the UUID.
      */
     @Suppress("FunctionName")
-    fun ServiceUuid(uuid: Uuid, mask: Uuid? = null)
+    fun ServiceUuid(uuid: Uuid, mask: Uuid?)
 
     /**
      * Filters devices by service solicitation UUID.
