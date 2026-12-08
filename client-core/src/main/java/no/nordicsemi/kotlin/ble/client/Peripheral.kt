@@ -39,9 +39,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -160,6 +162,30 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
      * @hide
      */
     protected fun updateState(transform: (ConnectionState) -> ConnectionState) = state.update(transform)
+
+    /**
+     * A flow of every disconnection of the peripheral, together with its reason.
+     *
+     * When the connection was started with auto connect, a lost link is reported by [state] as
+     * a change from [ConnectionState.Connected] directly to [ConnectionState.Connecting], as the
+     * system tries to reconnect. The [ConnectionState.Disconnected] state, and the
+     * [reason][ConnectionState.Disconnected.reason] it carries, is skipped. This flow emits the
+     * [ConnectionState.Disconnected] state in this case as well, so the app can tell, for example,
+     * a timeout ([ConnectionState.Disconnected.Reason.LinkLoss]) from a disconnection initiated
+     * by the peripheral ([ConnectionState.Disconnected.Reason.TerminatePeerUser]).
+     *
+     * Disconnections that make the peripheral change its [state] to
+     * [ConnectionState.Disconnected], including the ones requested with [disconnect], are emitted
+     * here too. A connection attempt that fails is not reported here: it throws
+     * [no.nordicsemi.kotlin.ble.client.exception.ConnectionFailedException] with the reason.
+     *
+     * This flow does not replay past events: collect it before the link is lost.
+     */
+    val disconnections: SharedFlow<ConnectionState.Disconnected>
+        field = MutableSharedFlow<ConnectionState.Disconnected>(
+            extraBufferCapacity = 16,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
 
     /**
      * The ATT MTU (Attribute Protocol Maximum Transfer Unit) negotiated for the connection.
@@ -449,6 +475,10 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
         gattEventCollector = impl.events
             // Handle each GATT event.
             .onEach { event ->
+                // Report the reason of every disconnection, also when the state skips Disconnected.
+                if (event is ConnectionStateChanged && event.newState is ConnectionState.Disconnected) {
+                    disconnections.tryEmit(event.newState)
+                }
                 when {
                     // In case of a disconnection event...
                     event is ConnectionStateChanged && event.newState is ConnectionState.Disconnected -> {
@@ -1674,10 +1704,11 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
                 close()
                 // If before calling disconnect() the state was not Connected (i.e. Connecting),
                 // the state at this point will be Disconnecting. Change it to Disconnected manually.
-                state.compareAndSet(
-                    expect = ConnectionState.Disconnecting,
-                    update = ConnectionState.Disconnected(reason)
-                )
+                val disconnected = ConnectionState.Disconnected(reason)
+                if (state.compareAndSet(expect = ConnectionState.Disconnecting, update = disconnected)) {
+                    // The GATT event collector, which reports disconnections, is already cancelled.
+                    disconnections.tryEmit(disconnected)
+                }
             }
         }
     }
