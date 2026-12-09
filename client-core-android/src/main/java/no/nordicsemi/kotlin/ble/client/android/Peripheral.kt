@@ -59,6 +59,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import no.nordicsemi.kotlin.ble.client.ConnectionParametersChanged
@@ -454,6 +456,11 @@ open class Peripheral(
         combine(state, this) { state, value -> if (state.isConnected) value else orElse }
             .stateIn(scope, SharingStarted.Eagerly, initialValue = orElse)
 
+    /**
+     * Connection mutex that ensures that only one connection can happen at a time.
+     */
+    private val connectionMutex = Mutex()
+
     // Common implementation
 
     /**
@@ -469,8 +476,25 @@ open class Peripheral(
      * @throws TimeoutCancellationException If the connection attempt timed out.
      */
     internal suspend fun connect(options: CentralManager.ConnectionOptions) {
+        // Concurrent calls wait for each other, so that only one connection attempt is in progress.
+        // The next one returns immediately if the previous one succeeded, or tries again if it failed.
+        connectionMutex.withLock { doConnect(options) }
+    }
+
+    private suspend fun doConnect(options: CentralManager.ConnectionOptions) {
         // Check if the peripheral isn't already connected or has a pending connection.
         if (state.value is ConnectionState.Connected) {
+            return
+        }
+
+        // The link was lost and the system is reconnecting (auto connect). Don't start another
+        // connection attempt, as it would race with the one in progress: wait for its result.
+        if (state.value is ConnectionState.Connecting && isCollectingGattEvents) {
+            logger?.trace(Layer.GAP) { "Already reconnecting to $this, waiting for the result" }
+            val result = state.first { it.isConnected || it.isDisconnected }
+            if (result is ConnectionState.Disconnected) {
+                throw ConnectionFailedException(result.reason ?: Reason.Cancelled)
+            }
             return
         }
 
@@ -632,7 +656,7 @@ open class Peripheral(
                             }
                             logger?.warn(Layer.GAP) { "Connection attempt failed (reason: ${state.reason}), retrying in ${options.retryDelay}..." }
                             delay(options.retryDelay)
-                            connect(options.copy(retry = options.retry - 1))
+                            doConnect(options.copy(retry = options.retry - 1))
                         }
                         else -> {}
                     }

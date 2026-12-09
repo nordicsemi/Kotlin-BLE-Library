@@ -34,13 +34,14 @@ package no.nordicsemi.kotlin.ble.server.mock.internal
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import no.nordicsemi.kotlin.ble.client.ConnectionStateChanged
 import no.nordicsemi.kotlin.ble.client.GattEvent
 import no.nordicsemi.kotlin.ble.client.Peripheral
@@ -48,7 +49,6 @@ import no.nordicsemi.kotlin.ble.client.RemoteService
 import no.nordicsemi.kotlin.ble.client.ServicesChanged
 import no.nordicsemi.kotlin.ble.client.ServicesDiscovered
 import no.nordicsemi.kotlin.ble.client.internal.CharacteristicChanged
-import no.nordicsemi.kotlin.ble.client.internal.OperationMutex
 import no.nordicsemi.kotlin.ble.core.ConnectionState
 import no.nordicsemi.kotlin.ble.core.Environment
 import no.nordicsemi.kotlin.ble.core.WriteType
@@ -84,7 +84,7 @@ internal class ServerExecutor(
     override val identifier: String = SERVER_IDENTIFIER
     override val name: String? = null
     override var logger: Log.Sink<Layer>? = Log.Sink.Null
-    override val operationMutex = OperationMutex()
+    override val operationMutex = Mutex()
     override val initialState: ConnectionState = ConnectionState.Connected
     override val initialServices: List<RemoteService> = emptyList()
     override var isReliableWriteEnabled: Boolean = false

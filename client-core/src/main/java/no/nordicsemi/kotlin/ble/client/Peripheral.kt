@@ -42,7 +42,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -66,12 +65,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import no.nordicsemi.kotlin.ble.client.exception.InvalidAttributeException
 import no.nordicsemi.kotlin.ble.client.exception.OperationFailedException
 import no.nordicsemi.kotlin.ble.client.exception.PeripheralNotConnectedException
-import no.nordicsemi.kotlin.ble.client.internal.OperationMutex
 import no.nordicsemi.kotlin.ble.core.Characteristic
 import no.nordicsemi.kotlin.ble.core.ConnectionState
 import no.nordicsemi.kotlin.ble.core.Environment
@@ -139,6 +139,14 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
      * It's set to `null` when the peripheral is closed.
      */
     private var gattEventCollector: Job? = null
+
+    /**
+     * Whether GATT events are being collected, which means that the peripheral is connected,
+     * or the system is reconnecting to it after the link was lost.
+     * @hide
+     */
+    protected val isCollectingGattEvents: Boolean
+        get() = gattEventCollector != null
 
     /**
      * The current state of the peripheral as a state flow.
@@ -314,8 +322,15 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
 
         /**
          * Ensures that only one GATT operation of this peripheral is executed at a time.
+         *
+         * Each peripheral has its own mutex, as the Bluetooth stack allows one outstanding GATT
+         * operation per connection. An operation that takes long on one peripheral, like bonding
+         * that waits for the user, does not delay the operations of other peripherals.
+         *
+         * It is separate from the connection lock, as the connection process performs operations
+         * itself (e.g. requests the MTU).
          */
-        val operationMutex: OperationMutex
+        val operationMutex: Mutex
 
         /** A flow of GATT events from the peripheral. */
         val events: SharedFlow<GattEvent>
