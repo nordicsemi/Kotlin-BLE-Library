@@ -141,6 +141,14 @@ abstract class Peripheral<ID: Any, EX: Peripheral.Executor<ID>>(
     private var gattEventCollector: Job? = null
 
     /**
+     * Whether GATT events are being collected, which means that the peripheral is connected,
+     * or the system is reconnecting to it after the link was lost.
+     * @hide
+     */
+    protected val isCollectingGattEvents: Boolean
+        get() = gattEventCollector != null
+
+    /**
      * The current state of the peripheral as a state flow.
      */
     val state: StateFlow<ConnectionState>

@@ -120,6 +120,37 @@ class DisconnectionReasonTest {
     }
 
     @Test
+    fun `connect while the system is reconnecting waits for the reconnection`() = runTest {
+        val spec = spec()
+        val manager = newManager(spec)
+        val peripheral = checkNotNull(manager.getPeripheralById(ADDRESS))
+        manager.connect(peripheral, ConnectionOptions.AutoConnect())
+
+        spec.simulateDisconnection()
+        runCurrent()
+        // The link was lost and the system is reconnecting, which the app can't tell from a new connection.
+        assertEquals(ConnectionState.Connecting, peripheral.state.value)
+
+        // Must not start another connection attempt, which used to crash with an AssertionError.
+        manager.connect(peripheral, ConnectionOptions.AutoConnect())
+
+        assertEquals(ConnectionState.Connected, peripheral.state.value)
+    }
+
+    @Test
+    fun `concurrent connect calls start only one connection attempt`() = runTest {
+        val manager = newManager(spec())
+        val peripheral = checkNotNull(manager.getPeripheralById(ADDRESS))
+
+        val first = async { manager.connect(peripheral, ConnectionOptions.AutoConnect()) }
+        val second = async { manager.connect(peripheral, ConnectionOptions.AutoConnect()) }
+        first.await()
+        second.await()
+
+        assertEquals(ConnectionState.Connected, peripheral.state.value)
+    }
+
+    @Test
     fun `disconnect requested by the app is reported with reason Success`() = runTest {
         val manager = newManager(spec())
         val peripheral = checkNotNull(manager.getPeripheralById(ADDRESS))
