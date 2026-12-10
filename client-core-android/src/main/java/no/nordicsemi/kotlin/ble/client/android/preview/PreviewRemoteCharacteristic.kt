@@ -46,6 +46,7 @@ import no.nordicsemi.kotlin.ble.core.internal.CharacteristicDefinition
 import no.nordicsemi.kotlin.ble.core.internal.ServerScopeImpl
 import no.nordicsemi.kotlin.ble.core.util.MergeResult
 import no.nordicsemi.kotlin.ble.core.util.fromShortUuid
+import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /**
@@ -182,6 +183,7 @@ class PreviewRemoteCharacteristic : RemoteCharacteristic {
         rawDataFilter: (ByteArray) -> Boolean,
         merge: suspend (ByteArray, ByteArray, Int) -> MergeResult,
         filter: (ByteArray) -> Boolean,
+        timeout: Duration,
         trigger: suspend RemoteCharacteristic.() -> Unit,
     ): ByteArray = byteArrayOf()
         .also { trigger() }

@@ -32,6 +32,9 @@
 package no.nordicsemi.kotlin.ble.client.internal
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import no.nordicsemi.kotlin.ble.client.AnyRemoteService
 import no.nordicsemi.kotlin.ble.client.GattEvent
 import no.nordicsemi.kotlin.ble.client.RemoteCharacteristic
@@ -62,6 +66,7 @@ import no.nordicsemi.kotlin.ble.core.internal.withCallSite
 import no.nordicsemi.kotlin.ble.core.util.MergeResult
 import no.nordicsemi.kotlin.ble.core.util.mergeIndexed
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
 
 abstract class BaseRemoteCharacteristic(
     parent: AnyRemoteService,
@@ -341,13 +346,33 @@ abstract class BaseRemoteCharacteristic(
         rawDataFilter: (ByteArray) -> Boolean,
         merge: suspend (ByteArray, ByteArray, Int) -> MergeResult,
         filter: (ByteArray) -> Boolean,
+        timeout: Duration,
         trigger: suspend RemoteCharacteristic.() -> Unit,
     ): ByteArray = withCallSite("waitForValueChange") {
-        subscribe(trigger)
+        // The timeout must not include the time the trigger waits for its turn, as other GATT
+        // operations may be in progress, so it starts when the trigger has completed.
+        val triggered = CompletableDeferred<Unit>()
+        val values = subscribe {
+                trigger()
+                triggered.complete(Unit)
+            }
             .filter(rawDataFilter)
             .mergeIndexed(merge)
-            .firstOrNull(filter)
-            ?: throw InvalidAttributeException()
+
+        if (timeout == Duration.INFINITE) {
+            values.firstOrNull(filter)
+        } else {
+            coroutineScope {
+                val value = async { values.firstOrNull(filter) }
+                try {
+                    // If subscribing or the trigger fails, the failure cancels this scope.
+                    triggered.await()
+                    withTimeout(timeout) { value.await() }
+                } finally {
+                    value.cancel()
+                }
+            }
+        } ?: throw InvalidAttributeException()
     }
 
     override fun subscribe(
