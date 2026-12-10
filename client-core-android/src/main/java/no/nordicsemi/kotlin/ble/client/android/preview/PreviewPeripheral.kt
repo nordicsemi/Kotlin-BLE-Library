@@ -87,6 +87,7 @@ import no.nordicsemi.kotlin.ble.core.util.MergeResult
 import no.nordicsemi.kotlin.ble.core.util.mergeIndexed
 import no.nordicsemi.kotlin.log.Log
 import org.jetbrains.annotations.Range
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -366,6 +367,7 @@ private class StubRemoteCharacteristic(
         rawDataFilter: (ByteArray) -> Boolean,
         merge: suspend (ByteArray, ByteArray, Int) -> MergeResult,
         filter: (ByteArray) -> Boolean,
+        timeout: Duration,
         trigger: suspend RemoteCharacteristic.() -> Unit,
     ): ByteArray = subscribe(trigger)
         .filter(rawDataFilter)

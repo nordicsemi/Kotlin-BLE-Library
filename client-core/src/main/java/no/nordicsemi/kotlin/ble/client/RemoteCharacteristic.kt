@@ -31,6 +31,7 @@
 
 package no.nordicsemi.kotlin.ble.client
 
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import no.nordicsemi.kotlin.ble.client.exception.InvalidAttributeException
@@ -45,6 +46,7 @@ import no.nordicsemi.kotlin.ble.core.util.MergeResult
 import no.nordicsemi.kotlin.ble.core.util.chunked
 import no.nordicsemi.kotlin.ble.core.util.merge
 import no.nordicsemi.kotlin.ble.core.util.mergeIndexed
+import kotlin.time.Duration
 
 /**
  * A GATT characteristic of a service on a remote connected peripheral device.
@@ -272,7 +274,8 @@ interface RemoteCharacteristic: Characteristic<RemoteDescriptor> {
      *       val checksum = merged.last()
      *       val calculated = merged.dropLast(1).fold(0.toByte()) { acc, byte -> acc + byte }
      *       checksum == calculated
-     *   }
+     *   },
+     *   timeout = 2.seconds,
      * )
      * var response = parse(newValue)
      * ```
@@ -286,12 +289,18 @@ interface RemoteCharacteristic: Characteristic<RemoteDescriptor> {
      * By default, each received value is treated as a complete message.
      * @param filter An optional filter function to evaluate the merged value. When the function
      * returns true, the value is returned from this method.
-     * @return The received value of the characteristic.
+     * @param timeout The maximum time to wait for the value after the [trigger] has completed,
+     * by default there is no timeout. The time spent on the [trigger] itself, including waiting
+     * for its turn when other GATT operations are in progress, does not count. Use it instead of
+     * wrapping this method in `withTimeout`, which also counts the time the request spends in
+     * the queue.
      * @param trigger An optional trigger that will be executed once before waiting for the value change.
      * It can be used to perform an action that may cause the peripheral to send a notification or
      * indication, e.g., writing to the characteristic to request data. The [trigger] is executed
      * in the context of the [RemoteCharacteristic], so its methods and properties can be accessed
      * directly.
+     * @return The received value of the characteristic.
+     * @throws TimeoutCancellationException if the value was not received within the [timeout].
      * @throws OperationFailedException if the operation failed.
      * @throws InvalidAttributeException if the characteristic has been invalidated due to
      * disconnection or service change event.
@@ -306,6 +315,7 @@ interface RemoteCharacteristic: Characteristic<RemoteDescriptor> {
         merge: suspend (accumulator: ByteArray, received: ByteArray, index: Int) -> MergeResult =
             { _, rec, _ -> MergeResult.Completed(rec) },
         filter: ((ByteArray) -> Boolean) = { true },
+        timeout: Duration = Duration.INFINITE,
         trigger: suspend RemoteCharacteristic.() -> Unit = {},
     ): ByteArray
 }

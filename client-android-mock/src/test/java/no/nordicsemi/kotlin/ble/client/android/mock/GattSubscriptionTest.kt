@@ -32,7 +32,9 @@
 package no.nordicsemi.kotlin.ble.client.android.mock
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -314,6 +316,60 @@ class GattSubscriptionTest {
             val value = fixture.characteristic().waitForValueChange(trigger = { write(byteArrayOf(0x01)) })
 
             assertContentEquals(byteArrayOf(0x42), value)
+        }
+    }
+
+    @Test
+    fun `waitForValueChange timeout does not include the time spent in the trigger`() = runTest {
+        withTimeout(30.seconds) {
+            val handler = GattHandler()
+            val fixture = gattFixture(handler) {
+                Service(GATT_SERVICE_UUID) {
+                    handle = Characteristic(
+                        GATT_CHAR_UUID,
+                        CharacteristicProperty.NOTIFY and CharacteristicProperty.WRITE,
+                        Permission.WRITE,
+                    )
+                }
+            }
+            handler.writeHandler = { _, _ ->
+                fixture.spec.simulateValueUpdate(handle, byteArrayOf(0x42))
+                WriteResponse.Success
+            }
+
+            // The trigger takes longer than the timeout, e.g. as it waits for other operations.
+            val value = fixture.characteristic().waitForValueChange(
+                timeout = 1.seconds,
+                trigger = {
+                    delay(5.seconds)
+                    write(byteArrayOf(0x01))
+                },
+            )
+
+            assertContentEquals(byteArrayOf(0x42), value)
+        }
+    }
+
+    @Test
+    fun `waitForValueChange times out when the value does not arrive after the trigger`() = runTest {
+        withTimeout(30.seconds) {
+            val handler = GattHandler()
+            val fixture = gattFixture(handler) {
+                Service(GATT_SERVICE_UUID) {
+                    handle = Characteristic(
+                        GATT_CHAR_UUID,
+                        CharacteristicProperty.NOTIFY and CharacteristicProperty.WRITE,
+                        Permission.WRITE,
+                    )
+                }
+            }
+
+            assertFailsWith<TimeoutCancellationException> {
+                fixture.characteristic().waitForValueChange(
+                    timeout = 1.seconds,
+                    trigger = { write(byteArrayOf(0x01)) },
+                )
+            }
         }
     }
 
