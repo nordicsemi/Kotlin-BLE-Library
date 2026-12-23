@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
@@ -157,19 +158,22 @@ class ScannerViewModel @Inject constructor(
 //                    ServiceUuid(Uuid.fromShortUuid(0x1809))
 //                }
 //                ServiceUuid(Uuid.parse("00001523-1212-EFDE-1523-785FEABCD123"))
-                Any {
-                    Name("Pixel 5")
-                    Name("Pixel 7")
-                    Name("DFU1A06")
-                    Name("HR Sensor")
-                    Name("Zephyr")
-                    Name(Regex("Mesh.*"))
-                    Name(Regex("Nordic.*"))
-                    Name(Regex("nRF.*"))
-                }
+//                Any {
+//                    Name("Pixel 5")
+//                    Name("Pixel 7")
+//                    Name("DFU1A06")
+//                    Name("HR Sensor")
+//                    Name("Zephyr")
+//                    Name(Regex("Mesh.*"))
+//                    Name(Regex("Nordic.*"))
+//                    Name(Regex("nRF.*"))
+//                }
             }
             .onStart {
                 isScanning.update { true }
+            }
+            .filter { result ->
+                result.isConnectable != false && result.advertisingData.name != null
             }
             .distinctByPeripheral()
             .filterNot { result ->
